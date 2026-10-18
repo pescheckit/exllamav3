@@ -1381,14 +1381,14 @@ class Generator:
                     kv_positions = kv_seqlens + torch.tensor(offsets, dtype = kv_seqlens.dtype)
             target_states = [job.recurrent_state.target for job in self.active_jobs if job.is_prefill_done()] \
                 if self.target_recurrent else None
-        hot = self.mtp_hot_head if not block and self.mtp_hot_head is not None and self.mtp_hot_head.ready else None
-        self._hot_drafted = hot is not None
-        if hot is not None:
+        if self.mtp_hot_head is not None and not block:
             for job in self.active_jobs:
                 if job.is_prefill_done() and not job.hot_seeded:
-                    hot.add_sequence(job.sequences[0].sequence_ids.torch())
+                    self.mtp_hot_head.add_sequence(job.sequences[0].sequence_ids.torch())
                     job.hot_seeded = True
-            hot.apply_inserts()
+            self.mtp_hot_head.apply_inserts()
+        hot = self.mtp_hot_head if not block and self.mtp_hot_head is not None and self.mtp_hot_head.active else None
+        self._hot_drafted = hot is not None
         for idx in range(1 if block else window):
             params = {
                 "target_hidden": temp_hidden,
